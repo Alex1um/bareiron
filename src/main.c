@@ -444,7 +444,7 @@ void handlePacket (int client_fd, int length, int packet_id, int state) {
     case 0x34:
       if (state == STATE_PLAY) cs_setHeldItem(client_fd);
       break;
-	
+
     case 0x3C:
       if (state == STATE_PLAY) cs_swingArm(client_fd);
       break;
@@ -498,60 +498,59 @@ void handlePacket (int client_fd, int length, int packet_id, int state) {
 }
 
 void handle_http_request(int client_fd) {
-    ssize_t bytes_read;
-    const char *http_request_prefix = "GET ";
-    const char *http_head_prefix = "HEAD ";
-    int is_head_request = 0;
+  ssize_t bytes_read;
+  const char *http_get_prefix = "GET ";
+  const char *http_head_prefix = "HEAD ";
+  int is_head_request = 0;
 
-    // --- Step 1: Check if the request is HTTP using MSG_PEEK ---
-    bytes_read = recv(client_fd, recv_buffer, strlen(http_request_prefix), MSG_PEEK);
+  bytes_read = recv(client_fd, recv_buffer, strlen(http_head_prefix), MSG_PEEK);
 
-    // If less than the prefix length was read, or an error occurred, it's not a valid start
-    if (bytes_read < strlen(http_request_prefix) || memcmp(recv_buffer, http_request_prefix, strlen(http_request_prefix)) != 0) {
-        // fprintf(stderr, "Not a valid HTTP GET request start.\n");
-        printf("Not a valid HTTP GET request start.\n%s\n", recv_buffer);
-        return;
+  if (bytes_read > 0) {
+    if (memcmp(recv_buffer, http_get_prefix, strlen(http_get_prefix)) == 0) {
+      is_head_request = 0;
+    } else if (memcmp(recv_buffer, http_head_prefix, strlen(http_head_prefix)) == 0) {
+      is_head_request = 1;
+    } else {
+      // fprintf(stderr, "Not a valid HTTP GET or HEAD request.\n");
+      // close(client_fd);
+      return;
     }
-
-    // --- Step 2: Read the full request (simple approach) ---
-    // For a simple server, you can assume the request fits into the buffer
-    // For a real server, you would need to read in a loop until "\r\n\r\n"
-    bytes_read = recv(client_fd, recv_buffer, MAX_RECV_BUF_LEN, 0);
-    if (bytes_read <= 0) {
-        // Handle client disconnection or error
-        if (bytes_read < 0) {
-            perror("recv");
-        }
-        close(client_fd);
-        return;
-    }
-    // Null-terminate the received data for safety
-    recv_buffer[bytes_read] = '\0';
-
-    // printf("Received HTTP Request:\n%s\n", recv_buffer);
-
-    // --- Step 3: Send a simple, valid HTTP response ---
-    const char *http_response_body = "<html><body><h1>Hello, World!</h1></body></html>";
-    char http_response[MAX_RECV_BUF_LEN];
-
-    // Construct the HTTP response string
-    snprintf(http_response, sizeof(http_response),
-             "HTTP/1.1 200 OK\r\n"
-             "Content-Type: text/html\r\n"
-             "Content-Length: %zu\r\n"
-             "Connection: close\r\n"
-             "\r\n"
-             "%s",
-             strlen(http_response_body),
-             http_response_body);
-
-    // Send the response
-    send(client_fd, http_response, strlen(http_response), 0);
-    // printf("Sent HTTP Response.\n");
-
-    // Close the client connection after handling
+  } else if (bytes_read == 0 || (bytes_read < 0 && errno != EAGAIN && errno != EWOULDBLOCK)) {
     close(client_fd);
-} 
+    return;
+  }
+
+  bytes_read = recv(client_fd, recv_buffer, MAX_RECV_BUF_LEN, 0);
+  if (bytes_read <= 0) {
+    if (bytes_read < 0) {
+      perror("recv");
+    }
+    close(client_fd);
+    return;
+  }
+  recv_buffer[bytes_read] = '\0';
+
+  const char *http_response_body = "<html><body><h1>Hello, World!</h1></body></html>";
+  char http_response_headers[MAX_RECV_BUF_LEN];
+
+  snprintf(http_response_headers, sizeof(http_response_headers),
+            "HTTP/1.1 200 OK\r\n"
+            "Content-Type: text/html\r\n"
+            "Content-Length: %zu\r\n"
+            "Connection: close\r\n"
+            "\r\n",
+            strlen(http_response_body));
+
+  send(client_fd, http_response_headers, strlen(http_response_headers), 0);
+  printf("Sent HTTP Response Headers.\n");
+
+  if (!is_head_request) {
+    send(client_fd, http_response_body, strlen(http_response_body), 0);
+    printf("Sent HTTP Response Body.\n");
+  }
+
+  close(client_fd);
+}
 
 int main () {
   #ifdef _WIN32 //initialize windows socket
@@ -603,7 +602,7 @@ int main () {
       (const char*)&opt, sizeof(opt)) < 0) {
 #else
   if (setsockopt(server_fd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt)) < 0) {
-#endif    
+#endif
     perror("socket options failed");
     exit(EXIT_FAILURE);
   }
@@ -779,7 +778,7 @@ int main () {
   }
 
   close(server_fd);
- 
+
   #ifdef _WIN32 //cleanup windows socket
     WSACleanup();
   #endif
