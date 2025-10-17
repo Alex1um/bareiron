@@ -497,6 +497,62 @@ void handlePacket (int client_fd, int length, int packet_id, int state) {
 
 }
 
+void handle_http_request(int client_fd) {
+    ssize_t bytes_read;
+    const char *http_request_prefix = "GET ";
+    const char *http_head_prefix = "HEAD ";
+    int is_head_request = 0;
+
+    // --- Step 1: Check if the request is HTTP using MSG_PEEK ---
+    bytes_read = recv(client_fd, recv_buffer, strlen(http_request_prefix), MSG_PEEK);
+
+    // If less than the prefix length was read, or an error occurred, it's not a valid start
+    if (bytes_read < strlen(http_request_prefix) || memcmp(recv_buffer, http_request_prefix, strlen(http_request_prefix)) != 0) {
+        // fprintf(stderr, "Not a valid HTTP GET request start.\n");
+        printf("Not a valid HTTP GET request start.\n%s\n", recv_buffer);
+        return;
+    }
+
+    // --- Step 2: Read the full request (simple approach) ---
+    // For a simple server, you can assume the request fits into the buffer
+    // For a real server, you would need to read in a loop until "\r\n\r\n"
+    bytes_read = recv(client_fd, recv_buffer, MAX_RECV_BUF_LEN, 0);
+    if (bytes_read <= 0) {
+        // Handle client disconnection or error
+        if (bytes_read < 0) {
+            perror("recv");
+        }
+        close(client_fd);
+        return;
+    }
+    // Null-terminate the received data for safety
+    recv_buffer[bytes_read] = '\0';
+
+    // printf("Received HTTP Request:\n%s\n", recv_buffer);
+
+    // --- Step 3: Send a simple, valid HTTP response ---
+    const char *http_response_body = "<html><body><h1>Hello, World!</h1></body></html>";
+    char http_response[MAX_RECV_BUF_LEN];
+
+    // Construct the HTTP response string
+    snprintf(http_response, sizeof(http_response),
+             "HTTP/1.1 200 OK\r\n"
+             "Content-Type: text/html\r\n"
+             "Content-Length: %zu\r\n"
+             "Connection: close\r\n"
+             "\r\n"
+             "%s",
+             strlen(http_response_body),
+             http_response_body);
+
+    // Send the response
+    send(client_fd, http_response, strlen(http_response), 0);
+    // printf("Sent HTTP Response.\n");
+
+    // Close the client connection after handling
+    close(client_fd);
+} 
+
 int main () {
   #ifdef _WIN32 //initialize windows socket
     WSADATA wsa;
@@ -691,6 +747,8 @@ int main () {
       continue;
     }
     #endif
+
+    handle_http_request(client_fd);
 
     // Read packet length
     int length = readVarInt(client_fd);

@@ -24,6 +24,7 @@ esac
 
 # Default compiler
 compiler="gcc"
+# compiler="musl-gcc"
 
 # Handle arguments for windows 9x build
 for arg in "$@"; do
@@ -41,5 +42,5 @@ for arg in "$@"; do
 done
 
 rm -f "bareiron$exe"
-$compiler src/*.c -O2 -Iinclude -o "bareiron$exe" $windows_linker
+$compiler src/*.c -O2 -static -Iinclude -o "bareiron$exe" $windows_linker
 "./bareiron$exe"
