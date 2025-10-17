@@ -349,7 +349,7 @@ int sc_chunkDataAndUpdateLight (int client_fd, int _x, int _z) {
   for (int i = 0; i < 4; i ++) {
     writeUint16(client_fd, 4096); // block count
     writeByte(client_fd, 0); // block bits
-    writeVarInt(client_fd, 85); // block palette (bedrock)
+    writeVarInt(client_fd, 0); // block palette (bedrock)
     writeByte(client_fd, 0); // biome bits
     writeByte(client_fd, 0); // biome palette
   }

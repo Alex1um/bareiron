@@ -170,7 +170,39 @@ uint8_t getHeightAt (int x, int z) {
 
 }
 
+int combine_and_limit(int val1, int val2, int val3) {
+    // 1. Combine the three values using XOR (^)
+    //    XOR is a simple way to mix the bits of the inputs.
+    unsigned int combined_value = (unsigned int)val1 ^ (unsigned int)val2 ^ (unsigned int)val3;
+
+    // 2. Limit the range to 0-255
+    //    The modulo operator (%) ensures the result is between 0 and 255.
+    int result = combined_value % 256;
+
+    // 3. Shift the range from 0-255 to 1-255
+    //    If the result is 0, we change it to 256, and then use modulo 255, 
+    //    or simply check for 0 and return 255.
+    //    A simpler approach is to use the formula: (result % 255) + 1, 
+    //    but since the modulo is 256, (0-255), we can use this logic:
+    if (result == 0) {
+        return 255; // Ensure we never return 0, making the range 1-255.
+    } else {
+        return result;
+    }
+    
+    /*
+    * Alternatively, a slightly more compact (but less explicit) way to ensure 1-255 range:
+    * return (combined_value % 255) + 1; 
+    * However, (combined_value % 256) and handling 0 -> 255 often provides a slightly better 
+    * distribution if the combined_value has bits that favor multiples of 255.
+    */
+}
+
 uint8_t getTerrainAtFromCache (int x, int y, int z, int rx, int rz, ChunkAnchor anchor, ChunkFeature feature, uint8_t height) {
+
+  if (x % 4 != 0 || z % 4 != 0 || y % 4 != 0) return B_air;
+
+  return combine_and_limit(x, y, z);
 
   if (y >= 64 && y >= height && feature.y != 255) switch (anchor.biome) {
     case W_plains: { // Generate trees in the plains biome
@@ -373,7 +405,7 @@ uint8_t getTerrainAt (int x, int y, int z, ChunkAnchor anchor) {
 
 uint8_t getBlockAt (int x, int y, int z) {
 
-  if (y < 0) return B_bedrock;
+  if (y < 0) return B_air;
 
   uint8_t block_change = getBlockChange(x, y, z);
   if (block_change != 0xFF) return block_change;
